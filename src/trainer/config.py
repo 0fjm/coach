@@ -1,9 +1,23 @@
 import os
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 HOME_POINTER = PROJECT_ROOT / ".trainer-home"
+
+
+def is_icloud_path(path: Path) -> bool:
+    parts = path.absolute().parts
+    return any(
+        pair == ("Mobile Documents", "com~apple~CloudDocs")
+        for pair in zip(parts, parts[1:])
+    )
+
+
+def local_state_dir(path: Path) -> Path:
+    key = sha256(os.fsencode(path.resolve())).hexdigest()
+    return Path.home() / "Library" / "Caches" / "coach" / key
 
 
 @dataclass(frozen=True)
@@ -14,6 +28,10 @@ class Paths:
     secrets: Path
     token_file: Path
     lock: Path
+
+    @property
+    def routes(self) -> Path:
+        return self.db.parent / "routes"
 
 
 @dataclass(frozen=True)
@@ -33,18 +51,22 @@ def load_paths(root: Path | None = None) -> Paths:
     if root is None:
         env = os.environ.get("TRAINER_HOME")
         if env:
-            root = Path(env)
+            root = Path(env).expanduser()
         elif HOME_POINTER.exists():
             root = Path(HOME_POINTER.read_text(encoding="utf-8").strip())
         else:
             root = PROJECT_ROOT
+    root = root.resolve()
+    db = root / "data" / "trainer.db"
+    cloud = is_icloud_path(root)
+    secrets = root / ("credentials" if cloud else ".secrets")
     return Paths(
         root=root,
-        db=root / "data" / "trainer.db",
+        db=db,
         plans=root / "plans",
-        secrets=root / ".secrets",
-        token_file=root / ".secrets" / "garmin.token",
-        lock=root / "data" / "sync.lock",
+        secrets=secrets,
+        token_file=secrets / "garmin.token",
+        lock=(local_state_dir(db) if cloud else db.parent) / "sync.lock",
     )
 
 

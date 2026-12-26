@@ -56,7 +56,8 @@ def server(make_server):
 async def test_tool_names(server):
     assert {t.name for t in await server.list_tools()} == {
         "sync", "describe_schema", "query_sql", "daily_status", "activities",
-        "training_load", "list_plans", "read_plan", "write_plan"}
+        "training_load", "list_plans", "read_plan", "write_plan",
+        "list_routes", "get_route", "suggest_training_routes"}
 
 
 async def test_coach_prompt_and_resource_share_stance(server):

@@ -1,5 +1,12 @@
+import os
+import shutil
 import sqlite3
+import tempfile
+from contextlib import closing, contextmanager
 from pathlib import Path
+
+from trainer.config import is_icloud_path, local_state_dir
+from trainer.sync import sync_lock
 
 MIGRATIONS: list[str] = [
     """
@@ -157,7 +164,69 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 def connect_ro(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    uri = f"{path.absolute().as_uri()}?mode=ro"
+    if is_icloud_path(path):
+        uri += "&immutable=1"
+    conn = sqlite3.connect(uri, uri=True)
     conn.execute("PRAGMA query_only = ON")
     conn.row_factory = sqlite3.Row
     return conn
+
+
+class SnapshotChanged(Exception):
+    pass
+
+
+def _file_revision(path: Path) -> tuple[int, int, int] | None:
+    try:
+        info = path.stat()
+    except FileNotFoundError:
+        return None
+    return info.st_ino, info.st_size, info.st_mtime_ns
+
+
+@contextmanager
+def write_database(path: Path):
+    if not is_icloud_path(path):
+        with closing(connect(path)) as conn:
+            yield conn
+        return
+
+    state = local_state_dir(path)
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with sync_lock(state / "publish.lock"), tempfile.TemporaryDirectory(dir=state) as work:
+        local = Path(work) / path.name
+        revision = _file_revision(path)
+        version = 0
+        if revision is not None:
+            with closing(connect_ro(path)) as source, closing(sqlite3.connect(local)) as target:
+                version = source.execute("PRAGMA user_version").fetchone()[0]
+                source.backup(target)
+
+        with closing(connect(local)) as conn:
+            yield conn
+            if revision is not None and not conn.total_changes and version == len(MIGRATIONS):
+                return
+            conn.execute("PRAGMA journal_mode = DELETE")
+
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, name = tempfile.mkstemp(prefix=f".{path.name}-", dir=path.parent)
+        try:
+            with os.fdopen(fd, "wb") as target, local.open("rb") as source:
+                shutil.copyfileobj(source, target)
+                target.flush()
+                os.fsync(target.fileno())
+            if _file_revision(path) != revision:
+                raise SnapshotChanged("The iCloud database changed during this update. Retry after iCloud finishes syncing.")
+            os.replace(name, path)
+        finally:
+            Path(name).unlink(missing_ok=True)
+
+
+def ensure_database(path: Path) -> None:
+    if is_icloud_path(path) and path.exists():
+        with closing(connect_ro(path)) as conn:
+            if conn.execute("PRAGMA user_version").fetchone()[0] >= len(MIGRATIONS):
+                return
+    with write_database(path):
+        pass

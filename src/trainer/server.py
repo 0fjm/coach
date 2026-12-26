@@ -11,7 +11,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from trainer.auth import open_source
 from trainer.config import Paths, Settings, load_paths, load_settings
-from trainer.db import connect
+from trainer.db import ensure_database, write_database
 from trainer.plans import PlanPathError
 from trainer.plans import list_plans as _list_plans
 from trainer.plans import read_plan as _read_plan
@@ -21,6 +21,7 @@ from trainer.queries import describe_schema as _describe_schema
 from trainer.queries import daily_status as _daily_status
 from trainer.queries import list_activities, query_sql as _query_sql
 from trainer.queries import training_load as _training_load
+from trainer import routes
 from trainer.stance import COACH_STANCE
 from trainer.sync import run_sync
 
@@ -35,7 +36,7 @@ def build_server(
     if source_factory is None:
         source_factory = lambda: open_source(paths, settings)
 
-    connect(paths.db).close()
+    ensure_database(paths.db)
 
     server = MCPServer(
         name="trainer",
@@ -46,8 +47,7 @@ def build_server(
     async def sync() -> dict:
         """Sync Garmin data; returns SyncResult fields including last_sync_at."""
         def _run():
-            conn = connect(paths.db)
-            try:
+            with write_database(paths.db) as conn:
                 result = run_sync(
                     conn,
                     source_factory,
@@ -57,8 +57,6 @@ def build_server(
                     settings=settings,
                 )
                 return result.to_dict()
-            finally:
-                conn.close()
 
         return await anyio.to_thread.run_sync(_run)
 
@@ -132,6 +130,44 @@ def build_server(
             "commit": result.commit,
             "commit_error": result.commit_error,
         }
+
+    @server.tool()
+    def list_routes(offset: int = 0, limit: int = 20) -> dict:
+        """List summaries of locally imported GPX routes."""
+        try:
+            return routes.list_routes(paths.routes, offset, limit)
+        except (routes.RouteError, OSError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool()
+    def get_route(route_id: str) -> dict:
+        """Get distance, endpoints, gaps and elevation coverage for an imported route."""
+        try:
+            return routes.get_route(paths.routes, route_id)
+        except (routes.RouteError, OSError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @server.tool()
+    def suggest_training_routes(
+        target_minutes: float,
+        moving_speed_kmh: float,
+        start: tuple[float, float] | None = None,
+        max_start_distance_km: float = 2,
+        duration_tolerance_minutes: float = 15,
+        loop: bool | None = None,
+        max_ascent_m: float | None = None,
+        paved_only: bool = False,
+    ) -> dict:
+        """Rank imported routes for a workout. Start is [latitude, longitude]. Only candidates with matches=true meet the supplied constraints."""
+        try:
+            return routes.suggest_training_routes(
+                paths.routes, target_minutes, moving_speed_kmh,
+                start=start, max_start_distance_km=max_start_distance_km,
+                duration_tolerance_minutes=duration_tolerance_minutes,
+                loop=loop, max_ascent_m=max_ascent_m, paved_only=paved_only,
+            )
+        except (routes.RouteError, OSError) as exc:
+            raise ToolError(str(exc)) from exc
 
     @server.prompt()
     def coach(question: str = "") -> str:

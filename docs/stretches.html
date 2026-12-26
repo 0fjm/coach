@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rest day stretches</title>
+<style>
+	:root {
+		color-scheme: light dark;
+		--fg: var(--foreground, CanvasText);
+		--muted-fg: var(--muted-foreground, color-mix(in srgb, CanvasText 60%, Canvas));
+		--surface: var(--card, color-mix(in srgb, CanvasText 4%, Canvas));
+		--line: var(--border, color-mix(in srgb, CanvasText 14%, Canvas));
+		--hi: var(--chart-1, #e0613a);
+		--ok: var(--success, #2f9e5b);
+		--r: var(--radius, 12px);
+	}
+	* { box-sizing: border-box; }
+	body {
+		margin: 0;
+		color: var(--fg);
+		font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+		line-height: 1.45;
+	}
+	main { max-width: 1100px; margin: 0 auto; padding: 8px; }
+	h1 { font-size: 1.4rem; margin: 0 0 4px; }
+	.lead { color: var(--muted-fg); margin: 0 0 14px; }
+	.rules {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 0 0 18px;
+		padding: 0;
+		list-style: none;
+	}
+	.rules li {
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		padding: 4px 12px;
+		font-size: 0.85rem;
+	}
+	.progress { font-size: 0.9rem; color: var(--muted-fg); margin: 0 0 12px; }
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+		gap: 14px;
+	}
+	.card {
+		background: var(--surface);
+		border: 1px solid var(--line);
+		border-radius: var(--r);
+		padding: 16px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.card.done { border-color: var(--ok); }
+	.card header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+	.card h2 { font-size: 1rem; margin: 0; }
+	.num { color: var(--muted-fg); font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+	.target { font-size: 0.85rem; color: var(--muted-fg); margin: 0; }
+	.target b { color: var(--hi); font-weight: 600; }
+	svg.fig { width: 100%; height: auto; display: block; }
+	.fig .body { stroke: var(--fg); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+	.fig .head { fill: var(--fg); }
+	.fig .floor { stroke: var(--line); stroke-width: 2; }
+	.fig .prop { fill: var(--line); }
+	.fig .hl { stroke: var(--hi); stroke-width: 15; stroke-linecap: round; opacity: 0.55; fill: none; }
+	.fig .hl-area { fill: var(--hi); opacity: 0.45; }
+	.fig .guide { stroke: var(--muted-fg); stroke-width: 2; stroke-dasharray: 5 5; fill: none; }
+	.fig .strap { stroke: var(--muted-fg); stroke-width: 3; fill: none; }
+	.fig .note { fill: var(--muted-fg); font-size: 10px; font-family: inherit; }
+	ol.steps { margin: 0; padding-left: 20px; font-size: 0.9rem; }
+	.why { font-size: 0.85rem; margin: 0; padding: 8px 10px; border-left: 3px solid var(--hi); background: color-mix(in srgb, var(--hi) 8%, transparent); border-radius: 4px; }
+	.controls { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 6px; }
+	button {
+		font: inherit;
+		font-size: 0.85rem;
+		padding: 6px 12px;
+		border-radius: 8px;
+		border: 1px solid var(--line);
+		background: transparent;
+		color: var(--fg);
+		cursor: pointer;
+	}
+	button:hover { border-color: var(--hi); }
+	.timer { font-variant-numeric: tabular-nums; font-size: 1.1rem; min-width: 3ch; }
+	.timer.running { color: var(--hi); }
+	label.check { margin-left: auto; font-size: 0.85rem; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+	footer { margin-top: 18px; font-size: 0.85rem; color: var(--muted-fg); }
+	@media print {
+		.controls { display: none; }
+		.card { break-inside: avoid; }
+	}
+</style>
+</head>
+<body>
+<main>
+	<h1>Rest day stretches</h1>
+	<p class="lead">For the rest day after a sweet spot session. About 15–20 minutes. The highlighted area shows where you should feel the stretch.</p>
+	<ul class="rules">
+		<li>30–45 s per side</li>
+		<li>2 rounds</li>
+		<li>Mild tension, never pain</li>
+		<li>Breathe slowly, no bouncing</li>
+	</ul>
+	<p class="progress" id="progress">0 of 9 done</p>
+
+	<div class="grid">
+
+		<article class="card">
+			<header><h2>Kneeling hip flexor stretch</h2><span class="num">1</span></header>
+			<p class="target">Target: <b>hip flexors</b> of the back leg</p>
+			<svg class="fig" viewBox="0 0 240 160" role="img" aria-label="Half-kneeling lunge with upright torso">
+				<line class="floor" x1="10" y1="144" x2="230" y2="144"/>
+				<line class="hl" x1="106" y1="122" x2="124" y2="100"/>
+				<polyline class="body" points="52,140 92,140 125,98 166,100 166,140 182,140"/>
+				<line class="body" x1="125" y1="98" x2="127" y2="52"/>
+				<polyline class="body" points="127,58 110,76 122,94"/>
+				<circle class="head" cx="129" cy="38" r="11"/>
+			</svg>
+			<ol class="steps">
+				<li>Kneel on one knee, front foot flat, front knee over the ankle.</li>
+				<li>Tuck the pelvis and squeeze the glute of the back leg.</li>
+				<li>Shift forward slightly until you feel the front of the back hip.</li>
+			</ol>
+			<p class="why">Hours in a flexed saddle position shorten these. Keep the back upright instead of arching.</p>
+			<div class="controls"><button data-secs="45">Start 45 s</button><span class="timer"></span><label class="check"><input type="checkbox"> Done</label></div>
+		</article>
+
+		<article class="card">
+			<header><h2>Lying hamstring stretch</h2><span class="num">2</span></header>
+			<p class="target">Target: <b>hamstrings</b></p>
+			<svg class="fig" viewBox="0 0 240 160" role="img" aria-label="Lying on back with one straight leg raised using a strap">
+				<line class="floor" x1="10" y1="144" x2="230" y2="144"/>
+				<line class="hl" x1="134" y1="122" x2="150" y2="84"/>
+				<line class="strap" x1="98" y1="96" x2="166" y2="46"/>
+				<line class="strap" x1="102" y1="100" x2="170" y2="50"/>
+				<line class="body" x1="60" y1="134" x2="132" y2="134"/>
+				<line class="body" x1="132" y1="134" x2="208" y2="136"/>
+				<line class="body" x1="132" y1="134" x2="166" y2="52"/>
+				<line class="body" x1="166" y1="52" x2="180" y2="46"/>
+				<line class="body" x1="66" y1="132" x2="100" y2="98"/>
+				<circle class="head" cx="44" cy="131" r="11"/>
+			</svg>
+			<ol class="steps">
+				<li>Lie on your back and loop a strap or towel around one foot.</li>
+				<li>Raise the straight leg until you feel the back of the thigh.</li>
+				<li>Keep the other leg flat and your lower back on the floor.</li>
+			</ol>
+			<p class="why">A slight knee bend is fine. Ease off if you feel it behind the knee instead of the thigh.</p>
+			<div class="controls"><button data-secs="45">Start 45 s</button><span class="timer"></span><label class="check"><input type="checkbox"> Done</label></div>
+		</article>
+
+		<article class="card">
+			<header><h2>Figure-4 glute stretch</h2><span class="num">3</span></header>
+			<p class="target">Target: <b>glutes and outer hip</b></p>
+			<svg class="fig" viewBox="0 0 240 160" role="img" aria-label="Lying on back with ankle crossed over the opposite knee">
+				<line class="floor" x1="10" y1="144" x2="230" y2="144"/>
+				<circle class="hl-area" cx="128" cy="126" r="14"/>
+				<line class="body" x1="60" y1="134" x2="130" y2="134"/>
+				<polyline class="body" points="130,134 162,92 194,134"/>
+				<polyline class="body" points="130,134 134,100 166,90"/>
+				<line class="body" x1="66" y1="134" x2="100" y2="139"/>
+				<circle class="head" cx="44" cy="131" r="11"/>
+			</svg>
+			<ol class="steps">
+				<li>Lie on your back with both knees bent, feet flat.</li>
+				<li>Cross one ankle over the opposite knee and let that knee open out.</li>
+				<li>For more, lift the bottom foot and pull that thigh toward you.</li>
+			</ol>
+			<p class="why">This eases the outer hip, where your Race Across Germany IT band pain sat.</p>
+			<div class="controls"><button data-secs="45">Start 45 s</button><span class="timer"></span><label class="check"><input type="checkbox"> Done</label></div>
+		</article>
+
+		<article class="card">
+			<header><h2>Side-lying quad stretch</h2><span class="num">4</span></header>
+			<p class="target">Target: <b>quadriceps</b> of the top leg</p>
+			<svg class="fig" viewBox="0 0 240 160" role="img" aria-label="Lying on side holding the top ankle behind the body">
+				<line class="floor" x1="10" y1="144" x2="230" y2="144"/>
+				<line class="hl" x1="138" y1="122" x2="174" y2="118"/>
+				<line class="body" x1="72" y1="132" x2="130" y2="132"/>
+				<line class="body" x1="130" y1="134" x2="208" y2="136"/>
+				<polyline class="body" points="130,124 180,118 140,98"/>
+				<polyline class="body" points="78,126 108,112 136,100"/>
+				<line class="body" x1="60" y1="137" x2="30" y2="137"/>
+				<circle class="head" cx="52" cy="124" r="11"/>
+			</svg>
+			<ol class="steps">
+				<li>Lie on your side, head resting on your lower arm.</li>
+				<li>Hold the top ankle and bring the heel toward your glute.</li>
+				<li>Keep the knees together and push the hip gently forward.</li>
+			</ol>
+			<p class="why">Lying down keeps the pelvis stable, so the stretch goes into the thigh, not the lower back.</p>
+			<div class="controls"><button data-secs="45">Start 45 s</button><span class="timer"></span><label class="check"><input type="checkbox"> Done</label></div>
+		</article>
+
+		<article class="card">
+			<header><h2>Wall calf stretch</h2><span class="num">5</span></header>
+			<p class="target">Target: <b>calves</b> of the back leg</p>
+			<svg class="fig" viewBox="0 0 240 160" role="img" aria-label="Leaning against a wall with one leg straight behind">
+				<rect class="prop" x="204" y="14" width="12" height="130"/>
+				<line class="floor" x1="10" y1="144" x2="230" y2="144"/>
+				<line class="hl" x1="110" y1="117" x2="92" y2="136"/>
+				<polyline class="body" points="142,86 88,140 104,140"/>
+				<polyline class="body" points="142,86 170,110 172,140 188,140"/>
+				<line class="body" x1="142" y1="86" x2="172" y2="46"/>
+				<polyline class="body" points="172,50 188,62 202,52"/>
+				<circle class="head" cx="182" cy="32" r="11"/>
+			</svg>
+			<ol class="steps">
+				<li>Hands on the wall, one foot back, toes pointing forward.</li>
+				<li>Press the back heel into the floor with the knee straight.</li>
+				<li>Round two: bend the back knee slightly to reach the lower calf.</li>
+			</ol>
+			<p class="why">Do both versions. The bent-knee one reaches the soleus, which works a lot at low cadence on climbs.</p>
+			<div class="controls"><button data-secs="45">Start 45 s</button><span class="timer"></span><label class="check"><input type="checkbox"> Done</label></div>
+		</article>
+
+		<article class="card">
+			<header><h2>Doorway chest stretch</h2><span class="num">6</span></header>
+			<p class="target">Target: <b>chest and front shoulder</b></p>
+			<svg class="fig" viewBox="0 0 240 160" role="img" aria-label="Forearm on a door frame, stepping forward">
+				<rect class="prop" x="98" y="10" width="12" height="134"/>
+				<line class="floor" x1="10" y1="144" x2="230" y2="144"/>
+				<ellipse class="hl-area" cx="146" cy="62" rx="12" ry="9"/>
+				<polyline class="body" points="140,90 124,116 112,140"/>
+				<polyline class="body" points="140,90 156,116 162,140 176,140"/>
+				<line class="body" x1="140" y1="90" x2="146" y2="48"/>
+				<polyline class="body" points="146,52 112,52 112,22"/>
+				<circle class="head" cx="152" cy="34" r="11"/>
+			</svg>
+			<ol class="steps">
+				<li>Forearm on the door frame, elbow at shoulder height.</li>
+				<li>Step through with the same-side foot.</li>
+				<li>Turn the chest gently away until you feel the front of the shoulder.</li>
+			</ol>
+			<p class="why">This opens up the rounded shoulders that long hours on the hoods build up.</p>
+			<div class="controls"><button data-secs="45">Start 45 s</button><span class="timer"></span><label class="check"><input type="checkbox"> Done</label></div>
+		</article>
+
+		<article class="card">
+			<header><h2>Thoracic open book</h2><span class="num">7</span></header>
+			<p class="target">Target: <b>upper back rotation</b>, 8–10 slow reps per side</p>
+			<svg class="fig" viewBox="0 0 240 160" role="img" aria-label="Top-down view, lying on side with knees bent, top arm rotating open">
+				<rect class="prop" x="8" y="20" width="222" height="124" rx="8" opacity="0.35"/>
+				<ellipse class="hl-area" cx="98" cy="100" rx="22" ry="10"/>
+				<path class="guide" d="M 66 42 A 58 58 0 0 0 66 158"/>
+				<polygon points="60,152 72,158 62,166" fill="var(--muted-fg)"/>
+				<line class="body" x1="66" y1="100" x2="140" y2="100"/>
+				<polyline class="body" points="140,100 142,56 192,56"/>
+				<line class="body" x1="66" y1="100" x2="70" y2="46"/>
+				<line class="body" x1="66" y1="100" x2="74" y2="140"/>
+				<circle class="head" cx="44" cy="100" r="12"/>
+				<text class="note" x="150" y="134">view from above</text>
+			</svg>
+			<ol class="steps">
+				<li>Lie on your side, knees bent to 90°, arms straight out in front.</li>
+				<li>Sweep the top arm up and over, rotating the chest open.</li>
+				<li>Let the eyes follow the hand. Keep the knees stacked.</li>
+			</ol>
+			<p class="why">Upper back mobility takes strain off the neck when you hold your head up in the drops or aero position.</p>
+			<div class="controls"><button data-secs="60">Start 60 s</button><span class="timer"></span><label class="check"><input type="checkbox"> Done</label></div>
+		</article>
+
+		<article class="card">
+			<header><h2>Chin tucks and neck side bends</h2><span class="num">8</span></header>
+			<p class="target">Target: <b>deep neck flexors and upper trapezius</b></p>
+			<svg class="fig" viewBox="0 0 240 160" role="img" aria-label="Head in profile drawing the chin straight back">
+				<g opacity="0.35">
+					<circle cx="142" cy="62" r="28" fill="none" stroke="var(--muted-fg)" stroke-width="3" stroke-dasharray="6 5"/>
+				</g>
+				<line class="hl" x1="106" y1="96" x2="104" y2="122"/>
+				<line class="body" x1="116" y1="96" x2="114" y2="126"/>
+				<line class="body" x1="60" y1="130" x2="170" y2="130"/>
+				<circle class="head" cx="122" cy="62" r="28"/>
+				<polygon points="148,58 160,68 148,72" fill="var(--fg)"/>
+				<line x1="182" y1="62" x2="164" y2="62" stroke="var(--hi)" stroke-width="4" stroke-linecap="round"/>
+				<polyline points="170,55 162,62 170,69" fill="none" stroke="var(--hi)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+				<text class="note" x="150" y="112">chin straight back</text>
+			</svg>
+			<ol class="steps">
+				<li>Sit or stand tall. Draw the chin straight back to make a double chin. Hold 5 s, repeat 10×.</li>
+				<li>Then tilt the ear toward the shoulder, 30 s per side.</li>
+				<li>Keep the shoulders down and the movement small.</li>
+			</ol>
+			<p class="why">Your neck gave out from about km 700 at Race Across Germany. Do this one regularly, not just on rest days.</p>
+			<div class="controls"><button data-secs="60">Start 60 s</button><span class="timer"></span><label class="check"><input type="checkbox"> Done</label></div>
+		</article>
+
+		<article class="card">
+			<header><h2>Foam roll outer thigh and glutes</h2><span class="num">9 · optional</span></header>
+			<p class="target">Target: <b>lateral quad and glute</b>, 60–90 s per side</p>
+			<svg class="fig" viewBox="0 0 240 160" role="img" aria-label="Lying on side over a foam roller under the outer thigh">
+				<line class="floor" x1="10" y1="144" x2="230" y2="144"/>
+				<circle cx="158" cy="132" r="12" fill="var(--muted-fg)" opacity="0.6"/>
+				<line class="hl" x1="144" y1="117" x2="176" y2="124"/>
+				<line class="body" x1="76" y1="108" x2="140" y2="116"/>
+				<line class="body" x1="140" y1="116" x2="214" y2="134"/>
+				<polyline class="body" points="140,112 168,96 166,138 178,138"/>
+				<polyline class="body" points="78,112 76,138 102,138"/>
+				<circle class="head" cx="60" cy="100" r="11"/>
+			</svg>
+			<ol class="steps">
+				<li>Lie on your side with the roller under the outer thigh, top foot in front for support.</li>
+				<li>Roll slowly between hip and just above the knee.</li>
+				<li>Pause on tender spots, but keep the pressure moderate.</li>
+			</ol>
+			<p class="why">Roll next to the IT band, not hard on it. The band itself does not stretch.</p>
+			<div class="controls"><button data-secs="90">Start 90 s</button><span class="timer"></span><label class="check"><input type="checkbox"> Done</label></div>
+		</article>
+
+	</div>
+
+	<footer>Stop if any stretch causes sharp pain, tingling or numbness. Stretching helps you feel looser, but on its own it does not prevent injury.</footer>
+</main>
+<script>
+	const cards = [...document.querySelectorAll(".card")];
+	const progress = document.getElementById("progress");
+	let active = null;
+
+	function updateProgress() {
+		const done = cards.filter(c => c.classList.contains("done")).length;
+		progress.textContent = `${done} of ${cards.length} done`;
+	}
+
+	function beep() {
+		try {
+			const ctx = new AudioContext();
+			const osc = ctx.createOscillator();
+			osc.frequency.value = 880;
+			osc.connect(ctx.destination);
+			osc.start();
+			osc.stop(ctx.currentTime + 0.25);
+		} catch (e) {}
+	}
+
+	function stop() {
+		if (!active) return;
+		clearInterval(active.id);
+		active.display.classList.remove("running");
+		active.button.textContent = `Start ${active.secs} s`;
+		active = null;
+	}
+
+	cards.forEach(card => {
+		const button = card.querySelector("button");
+		const display = card.querySelector(".timer");
+		const box = card.querySelector("input[type=checkbox]");
+		const secs = Number(button.dataset.secs);
+
+		box.addEventListener("change", () => {
+			card.classList.toggle("done", box.checked);
+			updateProgress();
+		});
+
+		button.addEventListener("click", () => {
+			const wasMine = active && active.button === button;
+			stop();
+			if (wasMine) return;
+			let left = secs;
+			display.textContent = left;
+			display.classList.add("running");
+			button.textContent = "Stop";
+			const id = setInterval(() => {
+				left -= 1;
+				display.textContent = left;
+				if (left <= 0) {
+					stop();
+					display.textContent = "✓";
+					beep();
+				}
+			}, 1000);
+			active = { id, button, display, secs };
+		});
+	});
+</script>
+</body>
+</html>
