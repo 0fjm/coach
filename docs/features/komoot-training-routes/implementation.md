@@ -1,0 +1,12 @@
+# Training routes implementation
+
+Draft · [Specification](specification.md) · [Outlook](outlook.md)
+
+1. Add a route module, a Trainer home route directory, and explicit CLI entry points such as `trainer route import <file>` and `trainer route export <id> <file>`. Validate GPX with bounded input and a parser that disallows external entity resolution. Preserve segment boundaries, reject invalid coordinates and empty routes, and distinguish discontinuous tracks from contiguous rides. Use a content hash for idempotent imports and atomic writes for route files and metadata. Return a route ID and summary.
+2. Define a shared ordered geometry model with cumulative distance, optional elevation and surface, metadata provenance, and segment boundaries. Compute ascent from smoothed valid elevation spans and expose coverage. Preserve imported route points for export. Keep the geometry usable by the ride-stop feature without copying tracks or relying on plan Markdown.
+3. Add `list_routes`, `get_route`, and `suggest_training_routes` tools to the existing stdio server in `src/trainer/server.py`. Bound list responses and return summaries by default. Keep local analysis usable without provider credentials. Keep file operations explicit via the CLI and avoid exposing arbitrary file paths to MCP clients.
+4. Compose routes with the existing plan and Garmin query tools in the coaching workflow. Translate the selected workout into explicit route criteria and score candidates deterministically on start fit, duration, climbing and supported surface data. Leave hard constraints unverified where evidence is missing. Avoid picking a route from an old location just because it appears in activity history.
+5. Put remote route generation behind an optional cycling provider adapter. Start with an openrouteservice probe for one loop and one point-to-point ride. Normalize elevation and surface spans, enforce request caps, use any explicit start and waypoints, and handle provider limits with actionable errors. Keep deterministic timing reusable by the ride-stop module.
+6. Verify through CLI import and a real MCP client listing and evaluating the same route. Cover duplicate imports, malformed and multi-segment tracks, incomplete elevation or surface, future starts, offline operation, provider errors, and a GPX round-trip into Komoot. Use fabricated locations in automated tests.
+
+Implementation sequence is local GPX and workout matching first, optional route generation second. The first release is usable with Komoot before the routing adapter is enabled.

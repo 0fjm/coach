@@ -5,6 +5,7 @@ import getpass
 import json
 import subprocess
 import sys
+from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -20,8 +21,9 @@ from trainer.auth import (
     open_source,
 )
 from trainer.config import HOME_POINTER, PROJECT_ROOT, load_paths, load_settings
-from trainer.db import connect
+from trainer.db import SnapshotChanged, connect_ro, ensure_database, write_database
 from trainer.normalize import rebuild
+from trainer.routes import RouteError, export_route, import_route
 from trainer.sync import (
     SyncBusy,
     SyncResult,
@@ -41,7 +43,7 @@ def _build_parser() -> argparse.ArgumentParser:
     init_p.add_argument("--home", type=Path, default=None)
 
     login_p = sub.add_parser("login")
-    login_p.add_argument("--store", choices=["keychain", "file"], default="keychain")
+    login_p.add_argument("--store", choices=["keychain", "file"])
 
     sub.add_parser("sync")
 
@@ -51,6 +53,13 @@ def _build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("rebuild")
     sub.add_parser("status")
+
+    route_p = sub.add_parser("route", help="Import and export local GPX routes")
+    route_sub = route_p.add_subparsers(dest="route_command", required=True)
+    route_sub.add_parser("import").add_argument("file", type=Path)
+    export_p = route_sub.add_parser("export")
+    export_p.add_argument("id")
+    export_p.add_argument("file", type=Path)
 
     return parser
 
@@ -81,7 +90,7 @@ def _cmd_init(args: argparse.Namespace) -> int:
             check=False,
             stdin=subprocess.DEVNULL,
         )
-        (paths.root / ".gitignore").write_text("data/\n.secrets/\n", encoding="utf-8")
+        (paths.root / ".gitignore").write_text("data/\n.secrets/\ncredentials/\n", encoding="utf-8")
 
     mcp_file = PROJECT_ROOT / ".mcp.json"
     if mcp_file.exists():
@@ -109,12 +118,8 @@ def _cmd_init(args: argparse.Namespace) -> int:
 def _cmd_login(args: argparse.Namespace) -> int:
     paths = load_paths()
     stores = default_stores(paths)
-    if args.store == "keychain":
-        store = stores[0]
-        others = stores[1:]
-    else:
-        store = stores[1]
-        others = stores[:1]
+    store = next(store for store in stores if store.name == args.store) if args.store else stores[0]
+    others = [other for other in stores if other is not store]
 
     email = input("Garmin email: ")
     password = getpass.getpass("Garmin password: ")
@@ -141,16 +146,16 @@ def _cmd_login(args: argparse.Namespace) -> int:
 def _cmd_sync(_args: argparse.Namespace) -> int:
     paths = load_paths()
     settings = load_settings()
-    conn = connect(paths.db)
-    result: SyncResult = run_sync(
-        conn=conn,
-        source_factory=lambda: open_source(paths, settings),
-        lock_path=paths.lock,
-        today=date.today(),
-        now=datetime.now(UTC),
-        settings=settings,
-        on_progress=print,
-    )
+    with write_database(paths.db) as conn:
+        result: SyncResult = run_sync(
+            conn=conn,
+            source_factory=lambda: open_source(paths, settings),
+            lock_path=paths.lock,
+            today=date.today(),
+            now=datetime.now(UTC),
+            settings=settings,
+            on_progress=print,
+        )
     print(result.message)
     return 0 if result.status == "ok" else 1
 
@@ -160,48 +165,42 @@ def _cmd_backfill(args: argparse.Namespace) -> int:
     settings = load_settings()
     if args.interval is not None:
         settings = replace(settings, request_interval_s=args.interval)
-    conn = connect(paths.db)
-    result: SyncResult = run_backfill(
-        conn=conn,
-        source_factory=lambda: open_source(paths, settings),
-        lock_path=paths.lock,
-        today=date.today(),
-        now=datetime.now(UTC),
-        settings=settings,
-        since=args.since,
-        on_progress=print,
-    )
+    with write_database(paths.db) as conn:
+        result: SyncResult = run_backfill(
+            conn=conn,
+            source_factory=lambda: open_source(paths, settings),
+            lock_path=paths.lock,
+            today=date.today(),
+            now=datetime.now(UTC),
+            settings=settings,
+            since=args.since,
+            on_progress=print,
+        )
     print(result.message)
     return 0 if result.status == "ok" else 1
 
 
 def _cmd_rebuild(_args: argparse.Namespace) -> int:
     paths = load_paths()
-    conn = connect(paths.db)
-    try:
+    with write_database(paths.db) as conn:
         with sync_lock(paths.lock):
             rows = rebuild(conn)
-    except SyncBusy as exc:
-        print(str(exc))
-        return 1
     print(f"Replayed {rows} rows.")
     return 0
 
 
 def _cmd_status(_args: argparse.Namespace) -> int:
     paths = load_paths()
-    conn = connect(paths.db)
-
-    last_sync = last_sync_at(conn)
-    last_day = last_synced_day(conn)
-
-    oldest_row = conn.execute(
-        "SELECT MIN(key) FROM fetch_status"
-        " WHERE endpoint = 'user_summary' AND status IN ('ok', 'empty')"
-    ).fetchone()
-    oldest_day = oldest_row[0] if oldest_row and oldest_row[0] else None
-
-    activity_count = conn.execute("SELECT COUNT(*) FROM activities").fetchone()[0]
+    ensure_database(paths.db)
+    with closing(connect_ro(paths.db)) as conn:
+        last_sync = last_sync_at(conn)
+        last_day = last_synced_day(conn)
+        oldest_row = conn.execute(
+            "SELECT MIN(key) FROM fetch_status"
+            " WHERE endpoint = 'user_summary' AND status IN ('ok', 'empty')"
+        ).fetchone()
+        oldest_day = oldest_row[0] if oldest_row and oldest_row[0] else None
+        activity_count = conn.execute("SELECT COUNT(*) FROM activities").fetchone()[0]
 
     print(f"Last sync: {last_sync or 'never'}")
     print(f"Last synced day: {last_day.isoformat() if last_day else 'none'}")
@@ -210,7 +209,22 @@ def _cmd_status(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_route(args: argparse.Namespace) -> int:
+    directory = load_paths().routes
+    try:
+        if args.route_command == "import":
+            print(json.dumps(import_route(directory, args.file), indent=2))
+        else:
+            export_route(directory, args.id, args.file)
+            print(f"Exported GPX to {args.file}")
+    except (RouteError, OSError) as exc:
+        print(f"Route error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 _COMMANDS = {
+    "route": _cmd_route,
     "init": _cmd_init,
     "login": _cmd_login,
     "sync": _cmd_sync,
@@ -226,7 +240,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:
         parser.print_help()
         return 1
-    return _COMMANDS[args.command](args)
+    try:
+        return _COMMANDS[args.command](args)
+    except (SnapshotChanged, SyncBusy) as exc:
+        print(str(exc))
+        return 1
 
 
 if __name__ == "__main__":

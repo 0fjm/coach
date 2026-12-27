@@ -1,5 +1,6 @@
 data/
 .secrets/
+credentials/
 .venv/
 *.token
 __pycache__/

@@ -61,7 +61,8 @@ class RecordingFactory:
 
 
 @pytest.fixture
-def paths_no_tokens(tmp_path):
+def paths_no_tokens(tmp_path, monkeypatch):
+    monkeypatch.setattr("trainer.auth.KeychainTokenStore.load", lambda self: None)
     root = tmp_path / "home"
     root.mkdir()
     return Paths(
@@ -75,7 +76,8 @@ def paths_no_tokens(tmp_path):
 
 
 @pytest.fixture
-def paths_with_tokens(tmp_path):
+def paths_with_tokens(tmp_path, monkeypatch):
+    monkeypatch.setattr("trainer.auth.KeychainTokenStore.load", lambda self: None)
     root = tmp_path / "home"
     root.mkdir()
     token_file = root / ".secrets" / "garmin.token"

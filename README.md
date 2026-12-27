@@ -1,6 +1,6 @@
 # Personal Trainer
 
-A local cycling coach. Garmin Connect data is synced into SQLite and exposed to Claude Code through a read-only stdio MCP server. Everything stays on your machine.
+A cycling coach that syncs Garmin Connect data into SQLite and exposes it to Claude Code through a stdio MCP server.
 
 ## How it works
 
@@ -67,10 +67,42 @@ All commands run as `uv run trainer <command>`.
 
 `/coach` calls `sync` itself, so you rarely need to run it by hand.
 
+## Komoot routes
+
+Export a saved route as GPX in Komoot, then import it into Trainer.
+
+```sh
+uv run trainer route import ~/Downloads/ride.gpx
+```
+
+With Trainer MCP connected, ask `/coach` which saved route fits your planned workout. Include a moving pace if you have one and share a starting coordinate if the route needs to begin near a specific place. Coach checks distance, duration and available elevation. GPX surface stays unknown, and moving time excludes the ride to the start.
+
+To get the original GPX back for manual import into Komoot, use the route ID printed by import or shown by the coach.
+
+```sh
+uv run trainer route export ROUTE_ID ~/Downloads/ride-copy.gpx
+```
+
+Imported tracks are stored under `TRAINER_HOME/data/routes/`. This workflow works locally with saved GPX files.
+
+## iCloud Drive on macOS
+
+On each Mac, keep a separate checkout of Coach. Once your Coach folder is available in iCloud Drive, run this from the checkout with the path to your existing folder.
+
+```sh
+uv run trainer init --home "$HOME/Library/Mobile Documents/com~apple~CloudDocs/personal/sport/cycling/Coach"
+```
+
+If you already have an MCP config, set its `TRAINER_HOME` to that same folder. Update any `TRAINER_HOME` export in your shell configuration as well.
+
+Coach publishes a complete SQLite snapshot to iCloud Drive after a database update. Run Garmin syncs, backfills, and other edits from one Mac at a time. Wait for iCloud Drive to finish syncing the folder on both Macs before switching. iCloud Drive does not merge simultaneous edits to the database or training logs.
+
+In an iCloud folder, `trainer login` defaults to storing the Garmin session token in `credentials/garmin.token` so it can sync between Macs. Use a private iCloud Drive folder. An existing shared token can be used as soon as the folder has synced.
+
 ## Privacy
 
-- Your data lives only in `TRAINER_HOME`: `data/` (SQLite), `.secrets/` (token), `plans/` (profile and logs).
-- Never commit `TRAINER_HOME`, `.mcp.json` or your plans.
+- `TRAINER_HOME` holds `data/` (SQLite and imported routes) and `plans/` (profile and logs). Garmin sessions live in the OS keychain or a private token file.
+- Keep personal data and `.mcp.json` out of the Coach code repository.
 - Run `login` and `backfill` only in your own terminal, never through an AI tool.
 
 ## Limits

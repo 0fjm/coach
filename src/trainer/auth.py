@@ -14,7 +14,7 @@ from garminconnect import (
     GarminConnectTooManyRequestsError,
 )
 
-from trainer.config import Paths, Settings
+from trainer.config import Paths, Settings, is_icloud_path
 from trainer.garmin_source import AuthRequired, GarminSource, Pacer, RateLimited
 
 
@@ -121,7 +121,11 @@ class FileTokenStore:
 
 
 def default_stores(paths: Paths) -> list[TokenStore]:
-    return [KeychainTokenStore(), FileTokenStore(paths.token_file)]
+    keychain = KeychainTokenStore()
+    file = FileTokenStore(paths.token_file)
+    if is_icloud_path(paths.root):
+        return [file, keychain]
+    return [keychain, file]
 
 
 def load_tokens(stores: list[TokenStore]) -> tuple[str, TokenStore] | None:
